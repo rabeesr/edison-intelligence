@@ -119,7 +119,7 @@ async def call_gemini(system: str, user_message: str) -> str:
     for attempt in range(3):
         try:
             model = genai.GenerativeModel(
-                model_name="gemini-2.0-flash",
+                model_name="gemini-flash-lite-latest",
                 system_instruction=system,
             )
             response = await model.generate_content_async(user_message)
@@ -127,6 +127,7 @@ async def call_gemini(system: str, user_message: str) -> str:
         except Exception as e:
             last_err = e
             error_msg = str(e)
+            print(f"[Gemini] Attempt {attempt+1} failed: {type(e).__name__}: {error_msg}")
             if "RESOURCE_EXHAUSTED" in error_msg or "429" in error_msg:
                 if attempt < 2:
                     await asyncio.sleep(2 ** attempt)

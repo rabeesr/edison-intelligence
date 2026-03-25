@@ -1,14 +1,11 @@
 {
-  "builds": [
-    {
-      "src": "api/index.py",
-      "use": "@vercel/python"
+  "framework": "nextjs",
+  "functions": {
+    "api/index.py": {
+      "runtime": "@vercel/python@4.5.0"
     }
-  ],
-  "routes": [
-    { "src": "/api/(.*)", "dest": "api/index.py" },
-    { "src": "/edison-app.html", "dest": "/public/edison-app.html" },
-    { "src": "/edison-slide.html", "dest": "/public/edison-slide.html" },
-    { "src": "/(.*)", "dest": "api/index.py" }
+  },
+  "rewrites": [
+    { "source": "/api/:path*", "destination": "/api/index.py" }
   ]
 }

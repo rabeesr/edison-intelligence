@@ -1,0 +1,167 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --bg: #09090b;
+    --surface: #111113;
+    --surface-2: #19191d;
+    --border: rgba(255, 255, 255, 0.06);
+    --border-hover: rgba(255, 255, 255, 0.12);
+    --accent: #6366f1;
+    --accent-light: #818cf8;
+    --accent-dim: rgba(99, 102, 241, 0.1);
+    --accent-glow: rgba(99, 102, 241, 0.15);
+    --text: #fafafa;
+    --text-secondary: #a1a1aa;
+    --text-muted: #52525b;
+  }
+
+  html {
+    background: var(--bg);
+    color: var(--text);
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  body {
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  ::selection {
+    background: rgba(99, 102, 241, 0.3);
+    color: #fff;
+  }
+
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.08);
+    border-radius: 3px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.15);
+  }
+}
+
+@layer components {
+  .edison-card {
+    @apply rounded-xl border border-white/[0.06] bg-[var(--surface)] p-6 transition-colors;
+  }
+  .edison-card:focus-within {
+    border-color: rgba(99, 102, 241, 0.3);
+  }
+
+  .edison-input {
+    @apply w-full rounded-lg border border-white/[0.06] bg-[var(--surface-2)] px-3.5 py-2.5 font-mono text-sm text-zinc-100 outline-none transition-colors placeholder:text-zinc-600;
+  }
+  .edison-input:focus {
+    border-color: rgba(99, 102, 241, 0.4);
+    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.08);
+  }
+
+  .btn-primary {
+    @apply inline-flex items-center gap-2 rounded-lg bg-indigo-500 px-5 py-2.5 text-sm font-medium text-white transition-all;
+  }
+  .btn-primary:hover {
+    @apply bg-indigo-400;
+    box-shadow: 0 4px 20px rgba(99, 102, 241, 0.25);
+    transform: translateY(-1px);
+  }
+  .btn-primary:disabled {
+    @apply cursor-not-allowed opacity-40;
+    transform: none;
+    box-shadow: none;
+  }
+
+  .btn-secondary {
+    @apply inline-flex items-center gap-2 rounded-lg border border-white/[0.08] bg-[var(--surface-2)] px-5 py-2.5 text-sm font-medium text-zinc-300 transition-all;
+  }
+  .btn-secondary:hover {
+    @apply border-white/[0.15] text-white;
+  }
+
+  .btn-ghost {
+    @apply inline-flex items-center gap-1.5 rounded-lg border border-white/[0.06] bg-transparent px-3 py-1.5 text-xs font-medium text-zinc-400 transition-all;
+  }
+  .btn-ghost:hover {
+    @apply border-white/[0.12] text-zinc-200;
+  }
+
+  .tag-base {
+    @apply inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 font-mono text-xs transition-all cursor-pointer select-none;
+  }
+  .tag-keyword {
+    @apply tag-base border-white/[0.06] bg-[var(--surface-2)] text-zinc-300;
+  }
+  .tag-keyword:hover {
+    @apply border-white/[0.12];
+  }
+  .tag-keyword.selected {
+    @apply border-indigo-500/40 bg-indigo-500/10 text-indigo-300;
+  }
+  .tag-kind {
+    @apply tag-base border-sky-500/20 bg-sky-500/[0.07] text-sky-300;
+  }
+  .tag-kind.selected {
+    @apply border-sky-400/40 bg-sky-500/15 text-sky-200;
+  }
+  .tag-cpc {
+    @apply tag-base border-violet-500/20 bg-violet-500/[0.07] text-violet-300;
+  }
+  .tag-cpc.selected {
+    @apply border-violet-400/40 bg-violet-500/15 text-violet-200;
+  }
+}
+
+/* Noise overlay */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+  pointer-events: none;
+  z-index: 9999;
+  opacity: 0.3;
+}
+
+/* Spinner */
+.spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid rgba(99, 102, 241, 0.2);
+  border-top-color: #6366f1;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+.spinner-lg {
+  width: 28px;
+  height: 28px;
+  border-width: 3px;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Highlight keywords in search results */
+mark.pa-highlight {
+  background: rgba(99, 102, 241, 0.15);
+  color: #c7d2fe;
+  border-radius: 2px;
+  padding: 0 2px;
+}
+
+/* Textarea custom */
+textarea {
+  field-sizing: content;
+}
