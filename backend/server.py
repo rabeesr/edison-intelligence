@@ -840,7 +840,10 @@ async def export_claims(req: ExportRequest):
 
 # ── Serve the frontend ───────────────────────────────────────────────────────
 
-FRONTEND_DIR = os.path.join(os.path.dirname(__file__), "..")
+_project_root = os.path.join(os.path.dirname(__file__), "..")
+# Vercel puts static files in public/; local dev keeps them at the project root
+_public = os.path.join(_project_root, "public")
+FRONTEND_DIR = _public if os.path.isdir(_public) else _project_root
 
 # ── Demo mode data (when API keys not configured) ────────────────────────────
 

@@ -1,0 +1,2341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Edison Intelligence – Patent Assistant</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Mono:wght@300;400;500&family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;1,300&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: #07090F;
+  --surface: #0E1118;
+  --surface2: #141821;
+  --border: rgba(255,255,255,0.07);
+  --border-active: rgba(200,241,53,0.4);
+  --accent: #C8F135;
+  --accent-dim: rgba(200,241,53,0.15);
+  --red: #FF4757;
+  --blue: #3B82F6;
+  --text: #EDF0FF;
+  --muted: rgba(237,240,255,0.45);
+  --mono: 'DM Mono', monospace;
+  --sans: 'DM Sans', sans-serif;
+  --display: 'Bebas Neue', sans-serif;
+}
+
+html, body {
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  overflow-x: hidden;
+}
+
+/* ─── NOISE OVERLAY ─── */
+body::after {
+  content: '';
+  position: fixed; inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+  pointer-events: none; z-index: 9999; opacity: 0.4;
+}
+
+/* ─── LAYOUT ─── */
+.app {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  min-height: 100vh;
+}
+
+/* ─── HEADER ─── */
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px 40px;
+  border-bottom: 1px solid var(--border);
+  background: rgba(7,9,15,0.9);
+  backdrop-filter: blur(12px);
+  position: sticky; top: 0; z-index: 100;
+}
+.logo {
+  font-family: var(--display);
+  font-size: 22px;
+  letter-spacing: 0.15em;
+  color: var(--text);
+}
+.logo span { color: var(--accent); }
+
+.steps-nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.step-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 16px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  transition: all 0.2s;
+  position: relative;
+}
+.step-btn .num {
+  width: 20px; height: 20px;
+  border-radius: 50%;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--mono);
+  font-size: 10px;
+  transition: all 0.2s;
+}
+.step-btn.active { color: var(--accent); }
+.step-btn.active .num {
+  background: var(--accent-dim);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.step-btn.done { color: var(--muted); }
+.step-btn.done .num {
+  background: rgba(200,241,53,0.08);
+  border-color: rgba(200,241,53,0.3);
+  color: rgba(200,241,53,0.6);
+}
+.step-divider {
+  width: 28px; height: 1px;
+  background: var(--border);
+}
+
+/* ─── MAIN CONTENT ─── */
+main {
+  display: grid;
+  place-items: start center;
+  padding: 48px 24px 80px;
+}
+
+.panel {
+  width: 100%;
+  max-width: 820px;
+  animation: fadeUp 0.4s ease both;
+}
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(16px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.panel-header {
+  margin-bottom: 32px;
+}
+.panel-tag {
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--accent);
+  font-weight: 500;
+  margin-bottom: 10px;
+}
+.panel-title {
+  font-family: var(--display);
+  font-size: 48px;
+  letter-spacing: 0.02em;
+  line-height: 0.95;
+  color: var(--text);
+}
+.panel-sub {
+  font-size: 14px;
+  color: var(--muted);
+  margin-top: 10px;
+  font-weight: 300;
+}
+
+/* ─── CARDS / BOXES ─── */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 28px;
+  margin-bottom: 16px;
+  transition: border-color 0.2s;
+}
+.card:focus-within { border-color: var(--border-active); }
+
+.card-label {
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 14px;
+  font-weight: 500;
+}
+
+textarea {
+  width: 100%;
+  background: transparent;
+  border: none;
+  outline: none;
+  font-family: var(--sans);
+  font-size: 14px;
+  color: var(--text);
+  resize: none;
+  line-height: 1.6;
+  font-weight: 300;
+}
+textarea::placeholder { color: rgba(237,240,255,0.2); }
+
+/* ─── FILE UPLOAD ─── */
+.upload-zone {
+  border: 1px dashed rgba(255,255,255,0.12);
+  border-radius: 10px;
+  padding: 24px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.2s;
+  background: rgba(255,255,255,0.02);
+}
+.upload-zone:hover, .upload-zone.dragover {
+  border-color: rgba(200,241,53,0.4);
+  background: var(--accent-dim);
+}
+.upload-icon { font-size: 28px; margin-bottom: 8px; }
+.upload-text { font-size: 13px; color: var(--muted); font-weight: 300; }
+.upload-text strong { color: var(--accent); font-weight: 500; }
+#fileInput { display: none; }
+.file-attached {
+  display: flex; align-items: center; gap: 10px;
+  font-size: 13px; color: var(--accent);
+  background: var(--accent-dim);
+  border-radius: 8px; padding: 10px 14px;
+  margin-top: 12px;
+}
+
+/* ─── OR DIVIDER ─── */
+.or-row {
+  display: flex; align-items: center; gap: 16px;
+  margin: 16px 0; color: var(--muted); font-size: 12px;
+}
+.or-row::before, .or-row::after {
+  content: ''; flex: 1; height: 1px; background: var(--border);
+}
+
+/* ─── TAGS (keywords / kind codes) ─── */
+.tags-area {
+  display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px;
+}
+.tag {
+  display: flex; align-items: center; gap: 6px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 5px 10px;
+  font-size: 12px;
+  font-family: var(--mono);
+  color: var(--text);
+  cursor: pointer;
+  transition: all 0.15s;
+  user-select: none;
+}
+.tag:hover { border-color: rgba(200,241,53,0.3); }
+.tag.selected {
+  background: var(--accent-dim);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.tag.kind-code {
+  background: rgba(59,130,246,0.1);
+  border-color: rgba(59,130,246,0.3);
+  color: #93C5FD;
+}
+.tag.kind-code.selected {
+  background: rgba(59,130,246,0.2);
+  border-color: #3B82F6;
+  color: #60A5FA;
+}
+.tag.cpc-code {
+  background: rgba(168,85,247,0.1);
+  border-color: rgba(168,85,247,0.3);
+  color: #C084FC;
+}
+.tag.cpc-code.selected {
+  background: rgba(168,85,247,0.2);
+  border-color: #A855F7;
+  color: #D8B4FE;
+}
+.tag-remove {
+  width: 14px; height: 14px;
+  display: flex; align-items: center; justify-content: center;
+  opacity: 0.5; transition: opacity 0.15s;
+  font-size: 14px; line-height: 1;
+}
+.tag-remove:hover { opacity: 1; }
+
+/* ─── STRATEGY BLOCKS (Step 1) ─── */
+.strategy-section-header {
+  font-size: 12px; color: var(--muted); margin-bottom: 20px; letter-spacing: 0.05em;
+}
+.strategy-block { padding: 16px 20px; margin-bottom: 12px; }
+.strategy-toggle {
+  width: 100%; text-align: left; padding: 8px 0; border: none; background: none;
+  font-family: var(--sans); font-size: 13px; font-weight: 500; color: var(--accent);
+  cursor: pointer; display: flex; align-items: center; justify-content: space-between;
+}
+.strategy-toggle::after { content: '▼'; font-size: 10px; opacity: 0.7; transition: transform 0.2s; }
+.strategy-toggle[aria-expanded="false"]::after { transform: rotate(-90deg); }
+.strategy-block-content {
+  margin-top: 12px; overflow: hidden; transition: max-height 0.25s ease;
+}
+.strategy-block-content.collapsed { max-height: 0; margin-top: 0; overflow: hidden; }
+.strategy-edit {
+  width: 100%; min-height: 80px; background: var(--surface2); border: 1px solid var(--border);
+  border-radius: 8px; padding: 12px; font-family: var(--mono); font-size: 12px; color: var(--text);
+  resize: vertical; outline: none;
+}
+.strategy-cpc-list { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.strategy-boolean-item, .strategy-checklist-item {
+  display: flex; gap: 8px; align-items: center; margin-bottom: 8px;
+}
+.strategy-boolean-item input, .strategy-checklist-item input { flex: 1; }
+
+.tag-input-row {
+  display: flex; gap: 8px; margin-top: 12px;
+}
+.tag-input {
+  flex: 1;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 14px;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--text);
+  outline: none;
+  transition: border-color 0.2s;
+}
+.tag-input:focus { border-color: var(--border-active); }
+.tag-input::placeholder { color: rgba(237,240,255,0.2); }
+
+/* ─── BUTTONS ─── */
+.btn {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 11px 24px;
+  border-radius: 9px;
+  border: none;
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s;
+  letter-spacing: 0.02em;
+}
+.btn-primary {
+  background: var(--accent);
+  color: #07090F;
+}
+.btn-primary:hover { background: #d4f54a; transform: translateY(-1px); box-shadow: 0 4px 20px rgba(200,241,53,0.3); }
+.btn-primary:disabled { opacity: 0.4; cursor: not-allowed; transform: none; box-shadow: none; }
+.btn-secondary {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+.btn-secondary:hover { border-color: rgba(255,255,255,0.2); }
+.btn-ghost {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--muted);
+  padding: 8px 14px;
+  font-size: 12px;
+}
+.btn-ghost:hover { color: var(--text); border-color: rgba(255,255,255,0.2); }
+
+.btn-row {
+  display: flex; align-items: center; gap: 12px;
+  margin-top: 24px;
+}
+
+/* ─── LOADING SPINNER ─── */
+.spinner {
+  width: 16px; height: 16px;
+  border: 2px solid rgba(7,9,15,0.3);
+  border-top-color: #07090F;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.spinner-accent {
+  border-color: rgba(200,241,53,0.2);
+  border-top-color: var(--accent);
+}
+
+/* ─── PRIOR ART RESULTS ─── */
+.prior-art-list { display: flex; flex-direction: column; gap: 12px; }
+.prior-art-item {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 20px 22px;
+  cursor: pointer;
+  transition: all 0.2s;
+  position: relative;
+}
+.prior-art-item:hover { border-color: rgba(255,255,255,0.15); }
+.prior-art-item.approved {
+  border-color: var(--accent);
+  background: rgba(200,241,53,0.04);
+}
+.prior-art-item.rejected {
+  border-color: rgba(255,71,87,0.3);
+  background: rgba(255,71,87,0.03);
+  opacity: 0.5;
+}
+.pa-header {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 16px;
+  margin-bottom: 8px;
+}
+.pa-title { font-size: 14px; font-weight: 500; color: var(--text); line-height: 1.3; }
+.pa-num {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--accent);
+  background: var(--accent-dim);
+  padding: 3px 8px;
+  border-radius: 4px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  text-decoration: none;
+  transition: filter 0.15s, text-decoration 0.15s;
+}
+a.pa-num:hover {
+  text-decoration: underline;
+  filter: brightness(1.2);
+}
+.pa-meta { font-size: 12px; color: var(--muted); margin-bottom: 10px; font-weight: 300; }
+.pa-abstract { font-size: 13px; color: rgba(237,240,255,0.6); line-height: 1.55; font-weight: 300; }
+.pa-actions {
+  display: flex; gap: 8px; margin-top: 14px;
+}
+.approve-btn {
+  padding: 6px 14px; font-size: 12px; border-radius: 6px; border: none; cursor: pointer;
+  background: var(--accent-dim); border: 1px solid rgba(200,241,53,0.3);
+  color: var(--accent); font-family: var(--sans); font-weight: 500;
+  transition: all 0.15s;
+}
+.approve-btn:hover { background: rgba(200,241,53,0.25); }
+.approve-btn.active { background: var(--accent); color: #07090F; }
+.reject-btn {
+  padding: 6px 14px; font-size: 12px; border-radius: 6px; border: 1px solid rgba(255,71,87,0.2);
+  color: rgba(255,71,87,0.6); background: transparent; cursor: pointer; font-family: var(--sans);
+  transition: all 0.15s;
+}
+.reject-btn:hover { border-color: var(--red); color: var(--red); }
+.reject-btn.active { background: rgba(255,71,87,0.1); border-color: var(--red); color: var(--red); }
+
+.approved-count {
+  font-size: 12px; color: var(--muted); margin-top: 6px;
+}
+.approved-count strong { color: var(--accent); }
+
+/* ─── CLAIM DRAFT ─── */
+.claim-output {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  overflow: hidden;
+}
+.claim-toolbar {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface2);
+}
+.claim-toolbar-left {
+  font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase;
+  color: var(--muted); font-weight: 500;
+}
+.claim-content {
+  padding: 28px;
+  font-size: 14px; line-height: 1.8;
+  color: rgba(237,240,255,0.85);
+  font-weight: 300;
+  white-space: pre-wrap;
+  font-family: var(--sans);
+  min-height: 300px;
+}
+.claim-content[contenteditable="true"] { outline: none; }
+.claim-content[contenteditable="true"]:focus {
+  background: rgba(255,255,255,0.01);
+}
+.claim-num {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--accent);
+  font-weight: 400;
+}
+
+/* ─── STATUS BADGE ─── */
+.status-badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 11px; font-weight: 500;
+  padding: 4px 10px; border-radius: 20px;
+}
+.status-badge.generating {
+  background: rgba(59,130,246,0.15);
+  color: #93C5FD;
+  border: 1px solid rgba(59,130,246,0.3);
+}
+.status-badge.done {
+  background: var(--accent-dim);
+  color: var(--accent);
+  border: 1px solid rgba(200,241,53,0.3);
+}
+
+/* ─── SECTION DIVIDERS ─── */
+.section-gap { margin-top: 24px; }
+
+/* ─── EMPTY STATE ─── */
+.empty-state {
+  text-align: center; padding: 60px 40px;
+  color: var(--muted); font-size: 14px; font-weight: 300;
+}
+.empty-icon { font-size: 40px; margin-bottom: 12px; }
+
+/* ─── ERROR CARD ─── */
+.error-card {
+  background: rgba(255,71,87,0.06);
+  border: 1px solid rgba(255,71,87,0.3);
+  border-radius: 12px;
+  padding: 24px 28px;
+  margin-top: 16px;
+}
+.error-card-header {
+  display: flex; align-items: center; gap: 10px;
+  font-size: 14px; font-weight: 500; color: var(--red);
+  margin-bottom: 10px;
+}
+.error-card-detail {
+  font-size: 13px; color: rgba(255,71,87,0.7);
+  font-weight: 300; line-height: 1.5;
+  margin-bottom: 16px;
+  font-family: var(--mono);
+  word-break: break-word;
+}
+.error-card .btn-ghost {
+  border-color: rgba(255,71,87,0.3);
+  color: var(--red);
+}
+.error-card .btn-ghost:hover {
+  border-color: var(--red);
+}
+
+/* ─── KEYWORD HIGHLIGHT ─── */
+.pa-highlight {
+  background: var(--accent-dim);
+  border-radius: 2px;
+  padding: 0 2px;
+}
+
+/* ─── COPY BUTTON FEEDBACK ─── */
+.copied { color: var(--accent) !important; }
+
+/* ─── DEMO MODE BANNER ─── */
+.demo-banner {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 20px;
+  background: rgba(59,130,246,0.15);
+  border-bottom: 1px solid rgba(59,130,246,0.3);
+  font-size: 12px;
+  color: #93C5FD;
+}
+.demo-banner.visible { display: flex; }
+.demo-banner a { color: var(--accent); text-decoration: underline; }
+
+/* ─── SKIP LINK ─── */
+.skip-link {
+  position: absolute;
+  top: -100px;
+  left: 16px;
+  padding: 12px 20px;
+  background: var(--accent);
+  color: #07090F;
+  font-weight: 500;
+  z-index: 10000;
+  border-radius: 8px;
+  transition: top 0.2s;
+}
+.skip-link:focus {
+  top: 16px;
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ─── FOCUS INDICATORS ─── */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+[contenteditable="true"]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ─── VALIDATE RESULT ─── */
+.validate-result {
+  margin-top: 16px;
+  padding: 16px 20px;
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.validate-result.valid {
+  background: var(--accent-dim);
+  border: 1px solid rgba(200,241,53,0.3);
+  color: var(--accent);
+}
+.validate-result.invalid {
+  background: rgba(255,71,87,0.06);
+  border: 1px solid rgba(255,71,87,0.3);
+  color: rgba(255,71,87,0.9);
+}
+.validate-result ul { margin: 8px 0 0 20px; }
+
+/* ─── VERSION DROPDOWN ─── */
+.version-dropdown-wrap { position: relative; }
+.version-dropdown {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  margin-top: 4px;
+  min-width: 200px;
+  max-height: 240px;
+  overflow-y: auto;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+  z-index: 50;
+}
+.version-dropdown-header {
+  padding: 10px 14px;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+  border-bottom: 1px solid var(--border);
+}
+.version-item {
+  padding: 10px 14px;
+  font-size: 12px;
+  cursor: pointer;
+  border-bottom: 1px solid var(--border);
+  transition: background 0.15s;
+}
+.version-item:last-child { border-bottom: none; }
+.version-item:hover { background: var(--accent-dim); }
+.version-item.empty { color: var(--muted); cursor: default; }
+.version-item.empty:hover { background: transparent; }
+
+/* ─── HELP SECTION ─── */
+.help-section {
+  max-width: 820px;
+  width: 100%;
+  margin: 0 auto 24px;
+}
+.help-content {
+  margin-top: 12px;
+  padding: 20px 24px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+.help-content p { margin-bottom: 12px; }
+.help-content p:last-child { margin-bottom: 0; }
+.help-content strong { color: var(--text); }
+
+/* ─── ACTIVITY PANEL ─── */
+.activity-panel {
+  position: fixed;
+  top: 60px;
+  right: 20px;
+  width: 280px;
+  max-height: 300px;
+  overflow-y: auto;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+  z-index: 90;
+}
+.activity-header {
+  padding: 12px 16px;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+  border-bottom: 1px solid var(--border);
+}
+.activity-list { padding: 8px; }
+.activity-item {
+  padding: 8px 12px;
+  font-size: 11px;
+  color: var(--muted);
+  border-radius: 6px;
+  margin-bottom: 4px;
+}
+.activity-item:last-child { margin-bottom: 0; }
+.activity-item span { color: var(--accent); font-weight: 500; }
+
+/* ─── RESPONSIVE ─── */
+@media (max-width: 768px) {
+  header {
+    flex-wrap: wrap;
+    padding: 16px 20px;
+    gap: 12px;
+  }
+  .logo { font-size: 18px; }
+  .steps-nav {
+    order: 3;
+    width: 100%;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px;
+  }
+  .step-btn { padding: 8px 12px; font-size: 11px; }
+  .step-divider { display: none; }
+  main { padding: 24px 16px 60px; }
+  .panel { max-width: 100%; }
+  .panel-title { font-size: 36px; }
+  .card { padding: 20px; }
+  .prior-art-item { padding: 16px 18px; }
+  .claim-toolbar { flex-wrap: wrap; gap: 8px; }
+  .claim-toolbar > div:last-child { flex-wrap: wrap; }
+  .btn-row { flex-wrap: wrap; }
+}
+
+@media (max-width: 480px) {
+  header { padding: 12px 16px; }
+  .logo { font-size: 16px; letter-spacing: 0.1em; }
+  .step-btn {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 10px 14px;
+  }
+  .step-btn .num { width: 18px; height: 18px; font-size: 9px; }
+  .btn { min-height: 44px; padding: 12px 20px; }
+  .panel-title { font-size: 28px; }
+  .panel-sub { font-size: 13px; }
+  .card { padding: 16px; }
+  .tag { padding: 4px 8px; font-size: 11px; }
+  .pa-title { font-size: 13px; }
+  .pa-abstract { font-size: 12px; }
+  .claim-content { padding: 20px; font-size: 13px; min-height: 200px; }
+  .version-dropdown { min-width: 180px; }
+}
+</style>
+</head>
+<body>
+<a href="#main-content" class="skip-link">Skip to main content</a>
+<div class="demo-banner" id="demoBanner">
+  <span>Using demo data — add API keys for full search.</span>
+  <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Gemini</a>
+  <span>·</span>
+  <a href="https://patentsview.org/apis/keyrequest" target="_blank" rel="noopener">PatentsView</a>
+</div>
+<div class="app">
+  <header>
+    <div class="logo"><span>EDISON</span> INTELLIGENCE</div>
+    <nav class="steps-nav" role="navigation" aria-label="Workflow steps">
+      <button class="step-btn active" id="nav1" onclick="goToStep(1)" aria-label="Step 1: Idea and codes" aria-current="step">
+        <span class="num">1</span> Idea & Codes
+      </button>
+      <div class="step-divider"></div>
+      <button class="step-btn" id="nav2" onclick="goToStep(2)" aria-label="Step 2: Prior art search">
+        <span class="num">2</span> Prior Art Search
+      </button>
+      <div class="step-divider"></div>
+      <button class="step-btn" id="nav3" onclick="goToStep(3)" aria-label="Step 3: Draft claim">
+        <span class="num">3</span> Draft Claim
+      </button>
+    </nav>
+    <div style="display:flex;gap:8px;align-items:center">
+      <button class="btn btn-ghost" id="activityBtn" onclick="toggleActivity()" style="font-size:11px" aria-label="View activity log">Activity</button>
+      <button class="btn btn-ghost" onclick="if(confirm('Clear all progress and start over?')) clearState()" style="font-size:11px;opacity:0.6" aria-label="Start over and clear all progress">↺ Start Over</button>
+    </div>
+  </header>
+  <div class="activity-panel" id="activityPanel" style="display:none">
+    <div class="activity-header">Session activity</div>
+    <div class="activity-list" id="activityList"></div>
+  </div>
+
+  <main id="main-content" role="main" aria-label="Patent assistant workflow">
+    <div class="help-section">
+      <button class="btn btn-ghost" id="helpToggle" onclick="toggleHelp()" aria-expanded="false" aria-controls="helpContent">How it works</button>
+      <div class="help-content" id="helpContent" style="display:none" role="region" aria-label="How Edison works">
+        <p><strong>Step 1 — USPTO search strategy:</strong> Describe your invention or upload a document. Build a structured prior art strategy: decomposition, synonym expansion, CPC suggestions, Boolean query strings, seed strategy, comparison checklist, and saturation test. Edit any step before continuing.</p>
+        <p><strong>Step 2 — Prior Art Search:</strong> Refine Boolean query groups (e.g. <code>(A AND B) OR C</code>), CPC, and kind codes, then run the search. Approve or reject results to inform claim drafting.</p>
+        <p><strong>Step 3 — Draft Claim:</strong> AI generates a first-draft claim set. Edit inline, validate format (37 CFR 1.436), export to PDF/Word, or restore previous versions.</p>
+      </div>
+    </div>
+
+    <!-- ══════════════ STEP 1 ══════════════ -->
+    <div class="panel" id="step1">
+      <div class="panel-header">
+        <div class="panel-tag">Step 01 / 03</div>
+        <div class="panel-title">USPTO Prior Art<br>Search Strategy</div>
+        <div class="panel-sub">Describe your invention or upload notes. We'll build a structured search strategy you can edit at every step.</div>
+      </div>
+
+      <div class="card">
+        <div class="card-label">Invention description</div>
+        <textarea id="ideaText" rows="5" placeholder="e.g. A machine learning system that automatically classifies patent applications and routes them to the correct examiner based on technical field..." aria-label="Describe your invention"></textarea>
+      </div>
+
+      <div class="or-row">or</div>
+
+      <div class="card" style="padding:20px">
+        <div class="card-label">Upload notes or documents</div>
+        <div class="upload-zone" id="uploadZone" onclick="document.getElementById('fileInput').click()">
+          <div class="upload-icon">📄</div>
+          <div class="upload-text"><strong>Click to upload</strong> or drag & drop a .txt, .pdf, or .docx file</div>
+        </div>
+        <input type="file" id="fileInput" accept=".txt,.pdf,.docx" onchange="handleFile(event)">
+        <div id="fileAttached" style="display:none"></div>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn btn-primary" id="buildStrategyBtn" onclick="buildUsptoStrategy()">
+          ✦ Build USPTO Search Strategy
+        </button>
+        <button class="btn btn-ghost" id="quickAnalyzeBtn" onclick="analyzeIdea()" title="Quick keywords + CPC + kind codes">Quick analyze</button>
+      </div>
+
+      <div id="strategyProgress" class="card" style="display:none; margin-top:16px">
+        <div class="card-label" id="strategyProgressLabel">Preparing…</div>
+        <div style="display:flex;align-items:center;gap:12px;margin-top:8px">
+          <div class="spinner"></div>
+          <span id="strategyProgressStep">Step 1 / 7 — Decomposing invention…</span>
+        </div>
+      </div>
+
+      <div id="strategySection" style="display:none" class="section-gap">
+        <div class="strategy-section-header">Review and edit each step before searching</div>
+
+        <div class="card strategy-block">
+          <button class="strategy-toggle" onclick="toggleStrategyBlock(1)" aria-expanded="true" id="strategyToggle1">1. Decomposition</button>
+          <div class="strategy-block-content" id="strategyBlock1">
+            <div class="card-label">Core features, supporting features, improvements, hardware/software</div>
+            <textarea id="strategyDecompositionEdit" rows="8" class="strategy-edit" placeholder="Core features:&#10;Supporting:&#10;Improvements:&#10;Hardware/software:"></textarea>
+          </div>
+        </div>
+
+        <div class="card strategy-block">
+          <button class="strategy-toggle" onclick="toggleStrategyBlock(2)" aria-expanded="false" id="strategyToggle2">2. Synonym expansion</button>
+          <div class="strategy-block-content collapsed" id="strategyBlock2">
+            <div class="card-label">Per-feature synonyms, industry terms, broader/narrower</div>
+            <textarea id="strategySynonymsEdit" rows="10" class="strategy-edit" placeholder="JSON or bullet list"></textarea>
+          </div>
+        </div>
+
+        <div class="card strategy-block">
+          <button class="strategy-toggle" onclick="toggleStrategyBlock(3)" aria-expanded="false" id="strategyToggle3">3. CPC classifications</button>
+          <div class="strategy-block-content collapsed" id="strategyBlock3">
+            <div class="card-label">Primary and secondary CPC (editable list)</div>
+            <div id="strategyCpcList" class="strategy-cpc-list"></div>
+            <div class="tag-input-row" style="margin-top:8px">
+              <input class="tag-input" id="strategyCpcInput" placeholder="+ Add CPC (e.g. G06F40/30)" style="flex:1">
+              <button class="btn btn-ghost" onclick="addStrategyCpc()">Add</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card strategy-block">
+          <button class="strategy-toggle" onclick="toggleStrategyBlock(4)" aria-expanded="false" id="strategyToggle4">4. Boolean search strings</button>
+          <div class="strategy-block-content collapsed" id="strategyBlock4">
+            <div class="card-label">Broad, intermediate, and novelty-attack queries (use AND / OR and parentheses)</div>
+            <div id="strategyBooleanList"></div>
+            <div class="tag-input-row" style="margin-top:8px">
+              <input class="tag-input" id="strategyBooleanInput" placeholder="e.g. (machine learning AND classification) OR (neural network)" style="flex:1">
+              <button class="btn btn-ghost" onclick="addStrategyBoolean()">Add query</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card strategy-block">
+          <button class="strategy-toggle" onclick="toggleStrategyBlock(5)" aria-expanded="false" id="strategyToggle5">5. Seed patent strategy</button>
+          <div class="strategy-block-content collapsed" id="strategyBlock5">
+            <div class="card-label">How to find seed patent, citations, CPC expansion</div>
+            <textarea id="strategySeedEdit" rows="6" class="strategy-edit"></textarea>
+          </div>
+        </div>
+
+        <div class="card strategy-block">
+          <button class="strategy-toggle" onclick="toggleStrategyBlock(6)" aria-expanded="false" id="strategyToggle6">6. Examiner comparison checklist</button>
+          <div class="strategy-block-content collapsed" id="strategyBlock6">
+            <div class="card-label">Evaluation template for anticipating references</div>
+            <div id="strategyChecklistList"></div>
+          </div>
+        </div>
+
+        <div class="card strategy-block">
+          <button class="strategy-toggle" onclick="toggleStrategyBlock(7)" aria-expanded="false" id="strategyToggle7">7. Saturation test</button>
+          <div class="strategy-block-content collapsed" id="strategyBlock7">
+            <div class="card-label">When to consider the search exhaustive</div>
+            <textarea id="strategySaturationEdit" rows="4" class="strategy-edit"></textarea>
+          </div>
+        </div>
+
+        <div class="card section-gap">
+          <div class="card-label">USPTO Kind Codes
+            <span style="font-size:10px;color:var(--muted);margin-left:8px">(e.g. A1=Published App, B1=Granted)</span>
+          </div>
+          <div class="tags-area" id="kindCodeTags"></div>
+          <div class="tag-input-row">
+            <input class="tag-input" id="kcInput" placeholder="+ Add kind code..." onkeydown="addTagOnEnter(event,'kindcode')">
+            <button class="btn btn-ghost" onclick="addTag('kindcode')">Add</button>
+          </div>
+        </div>
+
+        <div class="btn-row">
+          <button class="btn btn-primary" onclick="syncStrategyEditsToState(); goToStep(2)">Continue to Prior Art Search →</button>
+        </div>
+      </div>
+
+      <div id="extractedSection" style="display:none" class="section-gap">
+        <div class="card">
+          <div class="card-label">Extracted Keywords — click to toggle selection</div>
+          <div class="tags-area" id="keywordTags"></div>
+          <div class="tag-input-row">
+            <input class="tag-input" id="kwInput" placeholder="+ Add keyword..." onkeydown="addTagOnEnter(event,'keyword')">
+            <button class="btn btn-ghost" onclick="addTag('keyword')">Add</button>
+          </div>
+        </div>
+        <div class="card section-gap">
+          <div class="card-label">Suggested CPC Codes</div>
+          <div class="tags-area" id="cpcCodeTags"></div>
+          <div class="tag-input-row">
+            <input class="tag-input" id="cpcInput" placeholder="+ Add CPC code..." onkeydown="addTagOnEnter(event,'cpc')">
+            <button class="btn btn-ghost" onclick="addTag('cpc')">Add</button>
+          </div>
+        </div>
+        <div class="card section-gap">
+          <div class="card-label">Suggested USPTO Kind Codes</div>
+          <div class="tags-area" id="kindCodeTagsQuick"></div>
+          <div class="tag-input-row">
+            <input class="tag-input" id="kcInputQuick" placeholder="+ Add kind code..." onkeydown="addTagOnEnter(event,'kindcode')">
+            <button class="btn btn-ghost" onclick="addTag('kindcode')">Add</button>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-primary" onclick="goToStep(2)">Continue to Prior Art Search →</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══════════════ STEP 2 ══════════════ -->
+    <div class="panel" id="step2" style="display:none">
+      <div class="panel-header">
+        <div class="panel-tag">Step 02 / 03</div>
+        <div class="panel-title">Prior Art<br>Search</div>
+        <div class="panel-sub">Review and edit query groups, CPC, and filters before running the search.</div>
+      </div>
+
+      <div class="card">
+        <div class="card-label">Boolean query groups
+          <span style="font-size:10px;color:var(--muted);margin-left:8px">(e.g. (A AND B) OR (C AND D) — one expression per line)</span>
+        </div>
+        <div id="searchQueryGroupsList" class="strategy-boolean-item" style="flex-direction:column;align-items:stretch"></div>
+        <div class="tag-input-row">
+          <input class="tag-input" id="searchQueryGroupInput" placeholder="e.g. (machine learning AND classification) OR neural network" style="flex:1">
+          <button class="btn btn-ghost" onclick="addSearchQueryGroup()">Add query</button>
+        </div>
+        <div style="font-size:11px;color:var(--muted);margin-top:8px">If empty, search uses keyword tags below.</div>
+      </div>
+
+      <div class="card">
+        <div class="card-label">Search Keywords (used when no query groups above)</div>
+        <div class="tags-area" id="searchKeywords"></div>
+        <div class="tag-input-row">
+          <input class="tag-input" id="skInput" placeholder="+ Add keyword..." onkeydown="addSearchTagOnEnter(event,'kw')">
+          <button class="btn btn-ghost" onclick="addSearchTag('kw')">Add</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-label">CPC Codes to Include</div>
+        <div class="tags-area" id="searchCpcCodes"></div>
+        <div class="tag-input-row">
+          <input class="tag-input" id="searchCpcInput" placeholder="+ Add CPC..." style="max-width:180px">
+          <button class="btn btn-ghost" onclick="addSearchCpc()">Add</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-label">Kind Codes to Include</div>
+        <div class="tags-area" id="searchKindCodes"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-label">Sort by</div>
+        <select id="sortSelect" style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:8px 14px;font-family:var(--sans);font-size:13px;color:var(--text);">
+          <option value="date">Newest first</option>
+          <option value="citations">Most cited first</option>
+        </select>
+      </div>
+
+      <div class="card">
+        <div class="card-label">Date range (optional)
+          <span style="font-size:10px;color:var(--muted);margin-left:8px;text-transform:none">YYYY-MM-DD</span>
+        </div>
+        <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+          <input type="text" id="dateFrom" placeholder="From (e.g. 2010-01-01)" class="tag-input" style="max-width:160px">
+          <input type="text" id="dateTo" placeholder="To (e.g. 2024-12-31)" class="tag-input" style="max-width:160px">
+        </div>
+      </div>
+
+      <div class="card" style="padding:12px 20px">
+        <div class="card-label">Search tips</div>
+        <div style="font-size:12px;color:var(--muted);line-height:1.5">
+          Use <strong style="color:var(--text)">AND</strong> and <strong style="color:var(--text)">OR</strong> in keywords: e.g. "machine learning AND classification" or "neural network OR deep learning"
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn btn-primary" id="searchBtn" onclick="runPriorArtSearch()">
+          ⌕ Search Prior Art
+        </button>
+        <button class="btn btn-secondary" onclick="goToStep(1)">← Back</button>
+      </div>
+
+      <div id="priorArtResults" class="section-gap" style="display:none">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+          <div style="font-family:var(--display);font-size:22px;letter-spacing:0.05em">Results</div>
+          <div class="approved-count" id="approvedCount"></div>
+        </div>
+        <div class="prior-art-list" id="paList" role="list" aria-live="polite" aria-label="Prior art search results"></div>
+        <div id="loadMoreWrap" style="margin-top:16px;display:none">
+          <button class="btn btn-secondary" id="loadMoreBtn" onclick="loadMorePriorArt()">Load more</button>
+        </div>
+
+        <div class="card" style="margin-top:20px">
+          <div class="card-label">Claim drafting options</div>
+          <div style="display:flex;gap:24px;align-items:center;flex-wrap:wrap">
+            <div>
+              <label style="font-size:11px;color:var(--muted);margin-right:8px">Independent claims</label>
+              <select id="numIndependent" style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:6px 12px;font-size:13px;color:var(--text)">
+                <option value="1">1</option><option value="2">2</option><option value="3">3</option>
+              </select>
+            </div>
+            <div>
+              <label style="font-size:11px;color:var(--muted);margin-right:8px">Dependent claims</label>
+              <select id="numDependent" style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:6px 12px;font-size:13px;color:var(--text)">
+                <option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="btn-row" style="margin-top:24px">
+          <button class="btn btn-primary" id="proceedBtn" onclick="goToStep(3)">
+            Draft Claim from Approved Art →
+          </button>
+          <button class="btn btn-secondary" onclick="runPriorArtSearch()">Re-search</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══════════════ STEP 3 ══════════════ -->
+    <div class="panel" id="step3" style="display:none">
+      <div class="panel-header">
+        <div class="panel-tag">Step 03 / 03</div>
+        <div class="panel-title">First Claim<br>Draft</div>
+        <div class="panel-sub">AI-drafted independent and dependent claims based on your invention and approved prior art. Edit inline.</div>
+      </div>
+
+      <div id="claimLoading" class="card" style="text-align:center;padding:60px">
+        <div style="display:flex;justify-content:center;margin-bottom:16px">
+          <div class="spinner spinner-accent" style="width:28px;height:28px;border-width:3px"></div>
+        </div>
+        <div style="color:var(--muted);font-size:13px">Drafting patent claims...</div>
+      </div>
+
+      <div id="claimOutputWrap" style="display:none">
+        <div class="claim-output">
+          <div class="claim-toolbar">
+            <div class="claim-toolbar-left">Patent Claims Draft</div>
+            <div style="display:flex;gap:8px;align-items:center">
+              <span class="status-badge done" id="claimStatus">✓ Draft Ready</span>
+              <button class="btn btn-ghost" onclick="validateClaims()">Validate Format</button>
+              <div class="version-dropdown-wrap">
+                <button class="btn btn-ghost" id="versionHistoryBtn" onclick="toggleVersionHistory()" title="Version history">History</button>
+                <div class="version-dropdown" id="versionDropdown" style="display:none">
+                  <div class="version-dropdown-header">Restore version</div>
+                  <div id="versionList"></div>
+                </div>
+              </div>
+              <button class="btn btn-ghost" onclick="copyClaim(event)">Copy</button>
+              <button class="btn btn-ghost" onclick="exportClaims('pdf')">Export PDF</button>
+              <button class="btn btn-ghost" onclick="exportClaims('docx')">Export Word</button>
+            </div>
+          </div>
+          <div class="claim-content" id="claimContent" contenteditable="true" role="textbox" aria-label="Patent claims draft" aria-live="polite"></div>
+        </div>
+        <div id="validateResult" class="validate-result" style="display:none"></div>
+
+        <div class="btn-row" style="margin-top:20px">
+          <button class="btn btn-primary" onclick="copyClaim(event)">Copy to Clipboard</button>
+          <button class="btn btn-secondary" onclick="exportClaims('pdf')">Export PDF</button>
+          <button class="btn btn-secondary" onclick="exportClaims('docx')">Export Word</button>
+          <button class="btn btn-secondary" onclick="regenerateClaim()">Regenerate</button>
+          <button class="btn btn-ghost" onclick="goToStep(2)">← Back to Prior Art</button>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+// ─── CONFIG ──────────────────────────────────────────────────────────────────
+const API_BASE = window.location.origin;
+
+function renderError(container, message, detail, retryFn) {
+  container.innerHTML = `
+    <div class="error-card">
+      <div class="error-card-header">⚠ ${message}</div>
+      ${detail ? `<div class="error-card-detail">${detail}</div>` : ''}
+      ${retryFn ? `<button class="btn btn-ghost" id="_retryBtn">Try Again</button>` : ''}
+    </div>`;
+  if (retryFn) {
+    container.querySelector('#_retryBtn').onclick = retryFn;
+  }
+  container.style.display = 'block';
+}
+
+// ─── STATE ───────────────────────────────────────────────────────────────────
+const STORAGE_KEY = 'edison_state';
+const state = {
+  ideaText: '',
+  keywords: [],
+  selectedKeywords: [],
+  kindCodes: [],
+  selectedKindCodes: [],
+  cpcCodes: [],
+  selectedCpcCodes: [],
+  priorArt: [],
+  approvedArt: [],
+  claimDraft: '',
+  claimHistory: [],
+  auditLog: [],
+  currentStep: 1,
+  searchAfter: null,
+  searchTotal: 0,
+  searchKeywords: [],
+  strategyBuilt: false,
+  strategyDecomposition: null,
+  strategySynonyms: null,
+  strategyCpc: { primary: [], secondary: [] },
+  strategyBoolean: { broad: [], intermediate: [], noveltyAttack: [] },
+  strategySeed: '',
+  strategyComparison: { checklist: [] },
+  strategySaturation: '',
+  searchQueryGroups: [],
+  searchCpcCodesList: []
+};
+
+const MAX_CLAIM_HISTORY = 10;
+const MAX_AUDIT_LOG = 50;
+
+function logAudit(action, details) {
+  state.auditLog = state.auditLog || [];
+  state.auditLog.push({ action, details, timestamp: new Date().toISOString() });
+  if (state.auditLog.length > MAX_AUDIT_LOG) state.auditLog.shift();
+  saveState();
+}
+
+function saveState() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch(e) {}
+}
+
+function loadState() {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) Object.assign(state, JSON.parse(saved));
+  } catch(e) {}
+}
+
+function clearState() {
+  localStorage.removeItem(STORAGE_KEY);
+  location.reload();
+}
+
+// ─── NAVIGATION ──────────────────────────────────────────────────────────────
+function goToStep(n, opts = {}) {
+  [1,2,3].forEach(i => {
+    document.getElementById(`step${i}`).style.display = 'none';
+    document.getElementById(`nav${i}`).className = 'step-btn';
+  });
+  document.getElementById(`step${n}`).style.display = 'block';
+  document.getElementById(`nav${n}`).className = 'step-btn active';
+  document.getElementById(`nav${n}`).setAttribute('aria-current', 'step');
+  for(let i = 1; i < n; i++) {
+    const el = document.getElementById(`nav${i}`);
+    el.className = 'step-btn done';
+    el.removeAttribute('aria-current');
+  }
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  state.currentStep = n;
+  saveState();
+  if (n === 2) populateSearchPanel();
+  if (n === 3 && !opts.skipGenerate) generateClaim();
+}
+
+// ─── STEP 1: FILE HANDLING ───────────────────────────────────────────────────
+const uploadZone = document.getElementById('uploadZone');
+uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('dragover'); });
+uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('dragover'));
+uploadZone.addEventListener('drop', e => {
+  e.preventDefault(); uploadZone.classList.remove('dragover');
+  const file = e.dataTransfer.files[0];
+  if (file) processFile(file);
+});
+
+function handleFile(e) { processFile(e.target.files[0]); }
+
+function processFile(file) {
+  const div = document.getElementById('fileAttached');
+  div.style.display = 'flex';
+
+  if (file.size > MAX_FILE_SIZE_MB * 1024 * 1024) {
+    div.innerHTML = `<span>⚠️</span><span>${file.name} — file too large (max ${MAX_FILE_SIZE_MB} MB)</span>`;
+    return;
+  }
+
+  div.innerHTML = `<span>📎</span><span>${file.name} — extracting text...</span>`;
+
+  const ext = file.name.split('.').pop().toLowerCase();
+
+  if (file.type === 'text/plain' || ext === 'txt') {
+    const reader = new FileReader();
+    reader.onload = e => {
+      setExtractedText(file.name, e.target.result);
+    };
+    reader.readAsText(file);
+
+  } else if (ext === 'pdf') {
+    const reader = new FileReader();
+    reader.onload = async e => {
+      try {
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(e.target.result) }).promise;
+        let text = '';
+        for (let i = 1; i <= pdf.numPages; i++) {
+          const page = await pdf.getPage(i);
+          const content = await page.getTextContent();
+          text += content.items.map(item => item.str).join(' ') + '\n';
+        }
+        setExtractedText(file.name, text);
+      } catch (err) {
+        div.innerHTML = `<span>⚠️</span><span>${file.name} — PDF extraction failed</span>`;
+        document.getElementById('ideaText').value = '';
+      }
+    };
+    reader.readAsArrayBuffer(file);
+
+  } else if (ext === 'docx') {
+    const reader = new FileReader();
+    reader.onload = async e => {
+      try {
+        const result = await mammoth.extractRawText({ arrayBuffer: e.target.result });
+        setExtractedText(file.name, result.value);
+      } catch (err) {
+        div.innerHTML = `<span>⚠️</span><span>${file.name} — DOCX extraction failed</span>`;
+        document.getElementById('ideaText').value = '';
+      }
+    };
+    reader.readAsArrayBuffer(file);
+
+  } else if (ext === 'doc') {
+    div.innerHTML = `<span>⚠️</span><span>${file.name} — use .docx format (legacy .doc not supported)</span>`;
+  } else {
+    div.innerHTML = `<span>⚠️</span><span>${file.name} — unsupported format (use .txt, .pdf, or .docx)</span>`;
+  }
+}
+
+const MAX_FILE_CHARS = 25000;
+const MAX_FILE_SIZE_MB = 10;
+
+function setExtractedText(filename, text) {
+  const cleaned = text.trim().slice(0, MAX_FILE_CHARS);
+  document.getElementById('ideaText').value = cleaned;
+  const div = document.getElementById('fileAttached');
+  const charCount = cleaned.length;
+  const truncated = text.trim().length > MAX_FILE_CHARS;
+  div.innerHTML = `<span>📎</span><span>${filename} — ${charCount.toLocaleString()} characters extracted${truncated ? ' (truncated)' : ''}</span>`;
+}
+
+// ─── STEP 1: QUICK ANALYZE ───────────────────────────────────────────────────
+async function analyzeIdea() {
+  const text = document.getElementById('ideaText').value.trim();
+  if (!text) { document.getElementById('ideaText').focus(); return; }
+  state.ideaText = text;
+
+  const btn = document.getElementById('quickAnalyzeBtn');
+  if (btn) { btn.disabled = true; btn.innerHTML = 'Analyzing...'; }
+
+  try {
+    const response = await fetch(`${API_BASE}/api/analyze`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text })
+    });
+    if (!response.ok) {
+      const err = await response.json().catch(() => ({}));
+      throw new Error(err.detail || `Server error (HTTP ${response.status})`);
+    }
+    const parsed = await response.json();
+
+    state.keywords = parsed.keywords || [];
+    state.kindCodes = parsed.kindCodes || [];
+    state.cpcCodes = parsed.cpcCodes || [];
+    state.selectedKeywords = [...state.keywords];
+    state.selectedKindCodes = state.kindCodes.map(k => k.code);
+    state.selectedCpcCodes = state.cpcCodes.map(c => c.code);
+
+    logAudit('analyze', { keywordCount: state.keywords.length, cpcCount: state.cpcCodes.length });
+    renderKeywords();
+    renderCpcCodes();
+    renderKindCodes();
+    document.getElementById('strategySection').style.display = 'none';
+    document.getElementById('extractedSection').style.display = 'block';
+    document.getElementById('extractedSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } catch (err) {
+    const section = document.getElementById('extractedSection');
+    if (!section) return;
+    section.style.display = 'block';
+    renderError(section, 'Analysis failed', err.message, analyzeIdea);
+    section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  saveState();
+  if (btn) { btn.disabled = false; btn.innerHTML = 'Quick analyze'; }
+}
+
+// ─── STEP 1: BUILD USPTO STRATEGY (7 steps) ───────────────────────────────────
+async function buildUsptoStrategy() {
+  const text = document.getElementById('ideaText').value.trim();
+  if (!text) { document.getElementById('ideaText').focus(); return; }
+  state.ideaText = text;
+
+  const progressEl = document.getElementById('strategyProgress');
+  const labelEl = document.getElementById('strategyProgressLabel');
+  const stepEl = document.getElementById('strategyProgressStep');
+  const buildBtn = document.getElementById('buildStrategyBtn');
+  buildBtn.disabled = true;
+  progressEl.style.display = 'block';
+  document.getElementById('strategySection').style.display = 'none';
+  document.getElementById('extractedSection').style.display = 'none';
+
+  const steps = [
+    { key: 'decompose', label: 'Decomposing invention…', url: '/api/strategy/decompose', body: (t) => ({ text: t }) },
+    { key: 'synonyms', label: 'Synonym expansion…', url: '/api/strategy/synonyms', body: (t, d) => ({ text: t, decomposition: d }) },
+    { key: 'cpc', label: 'Identifying CPC classifications…', url: '/api/strategy/cpc', body: (t, d) => ({ text: t, decomposition: d }) },
+    { key: 'boolean', label: 'Constructing Boolean queries…', url: '/api/strategy/boolean', body: (t, d, s, c) => ({ text: t, decomposition: d, synonym_expansion: s, cpc_candidates: c }) },
+    { key: 'seed', label: 'Seed patent strategy…', url: '/api/strategy/seed', body: (t) => ({ text: t }) },
+    { key: 'comparison', label: 'Comparison checklist…', url: '/api/strategy/comparison', body: (t) => ({ text: t }) },
+    { key: 'saturation', label: 'Saturation test…', url: '/api/strategy/saturation', body: (t) => ({ text: t }) }
+  ];
+
+  let decomposition = null, synonymExpansion = null, cpcCandidates = null;
+
+  try {
+    for (let i = 0; i < steps.length; i++) {
+      const s = steps[i];
+      if (stepEl) stepEl.textContent = `Step ${i + 1} / 7 — ${s.label}`;
+      let body = {};
+      if (s.key === 'decompose') body = { text };
+      else if (s.key === 'synonyms') body = { text, decomposition };
+      else if (s.key === 'cpc') body = { text, decomposition };
+      else if (s.key === 'boolean') body = { text, decomposition, synonym_expansion: synonymExpansion, cpc_candidates: cpcCandidates };
+      else body = { text };
+
+      const response = await fetch(`${API_BASE}${s.url}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      if (!response.ok) {
+        const err = await response.json().catch(() => ({}));
+        throw new Error(err.detail || `Step ${i + 1} failed (HTTP ${response.status})`);
+      }
+      const data = await response.json();
+
+      if (s.key === 'decompose') {
+        decomposition = data;
+        state.strategyDecomposition = data;
+      } else if (s.key === 'synonyms') {
+        synonymExpansion = data;
+        state.strategySynonyms = data;
+      } else if (s.key === 'cpc') {
+        cpcCandidates = data;
+        state.strategyCpc = { primary: data.primary || [], secondary: data.secondary || [] };
+      } else if (s.key === 'boolean') {
+        state.strategyBoolean = {
+          broad: data.broad || [],
+          intermediate: data.intermediate || [],
+          noveltyAttack: data.noveltyAttack || []
+        };
+      } else if (s.key === 'seed') {
+        state.strategySeed = data.instructions || '';
+      } else if (s.key === 'comparison') {
+        state.strategyComparison = { checklist: data.checklist || [] };
+      } else if (s.key === 'saturation') {
+        state.strategySaturation = data.instructions || '';
+      }
+    }
+
+    state.strategyBuilt = true;
+    state.searchQueryGroups = [
+      ...(state.strategyBoolean.broad || []),
+      ...(state.strategyBoolean.intermediate || []),
+      ...(state.strategyBoolean.noveltyAttack || [])
+    ].filter(Boolean);
+    state.searchCpcCodesList = [
+      ...(state.strategyCpc.primary || []).map(p => (typeof p === 'object' && p != null ? p.code : p)),
+      ...(state.strategyCpc.secondary || []).map(s => (typeof s === 'object' && s != null ? s.code : s))
+    ].filter(Boolean);
+
+    progressEl.style.display = 'none';
+    document.getElementById('strategySection').style.display = 'block';
+    fillStrategyEdits();
+    document.getElementById('strategySection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    logAudit('strategy_build', { steps: 7 });
+  } catch (err) {
+    if (labelEl) labelEl.textContent = 'Strategy build failed';
+    if (stepEl) stepEl.textContent = err.message;
+    setTimeout(() => {
+      progressEl.style.display = 'none';
+      alert('Strategy build failed: ' + err.message);
+    }, 500);
+  }
+  buildBtn.disabled = false;
+  saveState();
+}
+
+function fillStrategyEdits() {
+  const d = state.strategyDecomposition;
+  if (d && typeof d === 'object') {
+    const parts = [
+      'Core: ' + (d.coreFeatures || []).join('\n'),
+      'Supporting: ' + (d.supportingFeatures || []).join('\n'),
+      'Improvements: ' + (d.claimedImprovements || []).join('\n'),
+      'Hardware/software: ' + (d.hardwareSoftware || []).join('\n')
+    ];
+    const el = document.getElementById('strategyDecompositionEdit');
+    if (el) el.value = parts.join('\n\n');
+  }
+  const syn = state.strategySynonyms;
+  const synEl = document.getElementById('strategySynonymsEdit');
+  if (synEl) synEl.value = syn ? (typeof syn === 'string' ? syn : JSON.stringify(syn, null, 2)) : '';
+  renderStrategyCpcList();
+  renderStrategyBooleanList();
+  const seedEl = document.getElementById('strategySeedEdit');
+  if (seedEl) seedEl.value = state.strategySeed || '';
+  renderStrategyChecklist();
+  const satEl = document.getElementById('strategySaturationEdit');
+  if (satEl) satEl.value = state.strategySaturation || '';
+}
+
+function renderStrategyCpcList() {
+  const list = document.getElementById('strategyCpcList');
+  if (!list) return;
+  const primary = state.strategyCpc.primary || [];
+  const secondary = state.strategyCpc.secondary || [];
+  const items = [];
+  primary.forEach((p, i) => {
+    const code = typeof p === 'object' ? p.code : p;
+    const expl = typeof p === 'object' ? p.explanation : '';
+    items.push({ code, expl, type: 'primary' });
+  });
+  secondary.forEach((s, i) => {
+    const code = typeof s === 'object' ? s.code : s;
+    const expl = typeof s === 'object' ? s.explanation : '';
+    items.push({ code, expl, type: 'secondary' });
+  });
+  list.innerHTML = items.map((it, idx) =>
+    `<div class="tag cpc-code" style="display:flex;align-items:center;gap:6px" data-code="${escapeHtml(it.code)}">
+      <span>${escapeHtml(it.code)}</span>${it.expl ? `<span style="color:var(--muted);font-size:11px">${escapeHtml(it.expl.slice(0, 40))}${it.expl.length > 40 ? '…' : ''}</span>` : ''}
+      <span class="tag-remove" onclick="removeStrategyCpc(${idx})">×</span>
+    </div>`
+  ).join('');
+}
+
+function removeStrategyCpc(idx) {
+  const primary = [...(state.strategyCpc.primary || [])];
+  const secondary = [...(state.strategyCpc.secondary || [])];
+  const total = primary.length + secondary.length;
+  if (idx < primary.length) primary.splice(idx, 1);
+  else secondary.splice(idx - primary.length, 1);
+  state.strategyCpc = { primary, secondary };
+  renderStrategyCpcList();
+  saveState();
+}
+
+function addStrategyCpc() {
+  const input = document.getElementById('strategyCpcInput');
+  const val = (input && input.value || '').trim();
+  if (!val) return;
+  if (!state.strategyCpc.secondary) state.strategyCpc.secondary = [];
+  state.strategyCpc.secondary.push({ code: val, explanation: '' });
+  if (input) input.value = '';
+  renderStrategyCpcList();
+  saveState();
+}
+
+function renderStrategyBooleanList() {
+  const list = document.getElementById('strategyBooleanList');
+  if (!list) return;
+  const broad = state.strategyBoolean.broad || [];
+  const intermediate = state.strategyBoolean.intermediate || [];
+  const novelty = state.strategyBoolean.noveltyAttack || [];
+  const all = broad.map(q => ({ q, type: 'broad' })).concat(
+    intermediate.map(q => ({ q, type: 'intermediate' })),
+    novelty.map(q => ({ q, type: 'novelty' }))
+  );
+  list.innerHTML = all.map((item, idx) =>
+    `<div class="strategy-boolean-item">
+      <input type="text" class="tag-input" value="${escapeHtml(item.q)}" data-idx="${idx}" onchange="updateStrategyBoolean(${idx}, this.value)">
+      <span class="tag-remove" style="cursor:pointer" onclick="removeStrategyBoolean(${idx})">×</span>
+    </div>`
+  ).join('');
+}
+
+function updateStrategyBoolean(idx, val) {
+  const broad = [...(state.strategyBoolean.broad || [])];
+  const intermediate = [...(state.strategyBoolean.intermediate || [])];
+  const novelty = [...(state.strategyBoolean.noveltyAttack || [])];
+  const all = [...broad, ...intermediate, ...novelty];
+  if (idx >= 0 && idx < all.length) {
+    all[idx] = val;
+    const bl = broad.length, il = intermediate.length;
+    state.strategyBoolean.broad = all.slice(0, bl);
+    state.strategyBoolean.intermediate = all.slice(bl, bl + il);
+    state.strategyBoolean.noveltyAttack = all.slice(bl + il);
+  }
+  saveState();
+}
+
+function removeStrategyBoolean(idx) {
+  const broad = [...(state.strategyBoolean.broad || [])];
+  const intermediate = [...(state.strategyBoolean.intermediate || [])];
+  const novelty = [...(state.strategyBoolean.noveltyAttack || [])];
+  const all = [...broad, ...intermediate, ...novelty];
+  all.splice(idx, 1);
+  const bl = broad.length, il = intermediate.length;
+  state.strategyBoolean.broad = all.slice(0, bl);
+  state.strategyBoolean.intermediate = all.slice(bl, Math.min(bl + il, all.length));
+  state.strategyBoolean.noveltyAttack = all.slice(bl + il);
+  renderStrategyBooleanList();
+  saveState();
+}
+
+function addStrategyBoolean() {
+  const input = document.getElementById('strategyBooleanInput');
+  const val = (input && input.value || '').trim();
+  if (!val) return;
+  if (!state.strategyBoolean.broad) state.strategyBoolean.broad = [];
+  state.strategyBoolean.broad.push(val);
+  if (input) input.value = '';
+  renderStrategyBooleanList();
+  saveState();
+}
+
+function renderStrategyChecklist() {
+  const list = document.getElementById('strategyChecklistList');
+  if (!list) return;
+  const checklist = (state.strategyComparison && state.strategyComparison.checklist) || [];
+  list.innerHTML = checklist.map((item, idx) => {
+    const q = typeof item === 'object' ? item.question : item;
+    const id = typeof item === 'object' ? item.id : 'q' + idx;
+    return `<div class="strategy-checklist-item">
+      <input type="text" value="${escapeHtml(q)}" data-idx="${idx}" onchange="updateStrategyChecklistItem(${idx}, this.value)">
+    </div>`;
+  }).join('');
+}
+
+function updateStrategyChecklistItem(idx, val) {
+  const checklist = [...(state.strategyComparison.checklist || [])];
+  if (idx >= 0 && idx < checklist.length) {
+    const item = checklist[idx];
+    checklist[idx] = typeof item === 'object' ? { ...item, question: val } : val;
+    state.strategyComparison.checklist = checklist;
+  }
+  saveState();
+}
+
+function toggleStrategyBlock(n) {
+  const block = document.getElementById('strategyBlock' + n);
+  const toggle = document.getElementById('strategyToggle' + n);
+  if (!block || !toggle) return;
+  const collapsed = block.classList.toggle('collapsed');
+  toggle.setAttribute('aria-expanded', !collapsed);
+}
+
+function syncStrategyEditsToState() {
+  const boolList = document.getElementById('strategyBooleanList');
+  if (boolList) {
+    const inputs = boolList.querySelectorAll('input[data-idx]');
+    const all = [];
+    inputs.forEach(inp => { all.push(inp.value.trim()); });
+    if (all.length) {
+      const bl = (state.strategyBoolean.broad || []).length;
+      const il = (state.strategyBoolean.intermediate || []).length;
+      state.strategyBoolean.broad = all.slice(0, bl);
+      state.strategyBoolean.intermediate = all.slice(bl, bl + il);
+      state.strategyBoolean.noveltyAttack = all.slice(bl + il);
+      state.searchQueryGroups = all.filter(Boolean);
+    }
+  }
+  const cpcList = document.getElementById('strategyCpcList');
+  if (cpcList) {
+    const tags = cpcList.querySelectorAll('.tag[data-code]');
+    state.searchCpcCodesList = [...tags].map(t => t.getAttribute('data-code')).filter(Boolean);
+  }
+  const seedEl = document.getElementById('strategySeedEdit');
+  if (seedEl) state.strategySeed = seedEl.value;
+  const satEl = document.getElementById('strategySaturationEdit');
+  if (satEl) state.strategySaturation = satEl.value;
+  saveState();
+}
+
+function renderKeywords() {
+  const container = document.getElementById('keywordTags');
+  container.innerHTML = '';
+  state.keywords.forEach((kw, i) => {
+    const tag = document.createElement('div');
+    tag.className = 'tag' + (state.selectedKeywords.includes(kw) ? ' selected' : '');
+    tag.innerHTML = `${kw}<span class="tag-remove" onclick="removeTag(event,'keyword',${i})">×</span>`;
+    tag.onclick = (e) => { if (!e.target.classList.contains('tag-remove')) toggleKeyword(kw, tag); };
+    container.appendChild(tag);
+  });
+}
+
+function renderCpcCodes() {
+  const container = document.getElementById('cpcCodeTags');
+  if (!container) return;
+  container.innerHTML = '';
+  state.cpcCodes.forEach((cc, i) => {
+    const tag = document.createElement('div');
+    const selected = state.selectedCpcCodes.includes(cc.code);
+    tag.className = 'tag cpc-code' + (selected ? ' selected' : '');
+    tag.title = cc.reason || '';
+    tag.innerHTML = `${cc.code}<span class="tag-remove" onclick="removeCpcCode(event,${i})">×</span>`;
+    tag.onclick = (e) => { if (!e.target.classList.contains('tag-remove')) toggleCpcCode(cc.code, tag); };
+    container.appendChild(tag);
+  });
+}
+
+function renderKindCodes() {
+  const containers = [document.getElementById('kindCodeTags'), document.getElementById('kindCodeTagsQuick')].filter(Boolean);
+  containers.forEach(container => {
+    container.innerHTML = '';
+    state.kindCodes.forEach((kc, i) => {
+      const tag = document.createElement('div');
+      const selected = state.selectedKindCodes.includes(kc.code);
+      tag.className = 'tag kind-code' + (selected ? ' selected' : '');
+      tag.title = kc.reason || '';
+      tag.innerHTML = `<strong>${kc.code}</strong> — ${kc.label}<span class="tag-remove" onclick="removeKindCode(event,${i})">×</span>`;
+      tag.onclick = (e) => { if (!e.target.classList.contains('tag-remove')) toggleKindCode(kc.code, tag); };
+      container.appendChild(tag);
+    });
+  });
+}
+
+function toggleKeyword(kw, el) {
+  const idx = state.selectedKeywords.indexOf(kw);
+  if (idx > -1) { state.selectedKeywords.splice(idx, 1); el.classList.remove('selected'); }
+  else { state.selectedKeywords.push(kw); el.classList.add('selected'); }
+  saveState();
+}
+function toggleKindCode(code, el) {
+  const idx = state.selectedKindCodes.indexOf(code);
+  if (idx > -1) { state.selectedKindCodes.splice(idx, 1); el.classList.remove('selected'); }
+  else { state.selectedKindCodes.push(code); el.classList.add('selected'); }
+  saveState();
+}
+function toggleCpcCode(code, el) {
+  const idx = state.selectedCpcCodes.indexOf(code);
+  if (idx > -1) { state.selectedCpcCodes.splice(idx, 1); el.classList.remove('selected'); }
+  else { state.selectedCpcCodes.push(code); el.classList.add('selected'); }
+  saveState();
+}
+function removeCpcCode(e, i) {
+  e.stopPropagation();
+  const code = state.cpcCodes[i].code;
+  state.cpcCodes.splice(i, 1);
+  state.selectedCpcCodes = state.selectedCpcCodes.filter(c => c !== code);
+  renderCpcCodes();
+  saveState();
+}
+function removeTag(e, type, i) {
+  e.stopPropagation();
+  state.keywords.splice(i, 1);
+  state.selectedKeywords = state.selectedKeywords.filter(k => state.keywords.includes(k));
+  renderKeywords();
+  saveState();
+}
+function removeKindCode(e, i) {
+  e.stopPropagation();
+  const code = state.kindCodes[i].code;
+  state.kindCodes.splice(i, 1);
+  state.selectedKindCodes = state.selectedKindCodes.filter(c => c !== code);
+  renderKindCodes();
+  saveState();
+}
+function addTagOnEnter(e, type) { if (e.key === 'Enter') { e.preventDefault(); addTag(type); } }
+function addTag(type) {
+  if (type === 'keyword') {
+    const val = document.getElementById('kwInput').value.trim();
+    if (val && !state.keywords.includes(val)) { state.keywords.push(val); state.selectedKeywords.push(val); renderKeywords(); }
+    document.getElementById('kwInput').value = '';
+  } else if (type === 'cpc') {
+    const val = document.getElementById('cpcInput').value.trim();
+    if (val && !state.cpcCodes.find(c => c.code === val)) {
+      state.cpcCodes.push({ code: val, reason: '' });
+      state.selectedCpcCodes.push(val);
+      renderCpcCodes();
+    }
+    document.getElementById('cpcInput').value = '';
+  } else {
+    const kcInput = document.getElementById('kcInput');
+    const kcInputQuick = document.getElementById('kcInputQuick');
+    const el = kcInput || kcInputQuick;
+    const val = (el && el.value || '').trim().toUpperCase();
+    if (val && !state.kindCodes.find(k => k.code === val)) {
+      state.kindCodes.push({ code: val, label: val, reason: '' });
+      state.selectedKindCodes.push(val);
+      renderKindCodes();
+    }
+    if (kcInput) kcInput.value = '';
+    if (kcInputQuick) kcInputQuick.value = '';
+  }
+  saveState();
+}
+
+// ─── STEP 2: POPULATE SEARCH PANEL ───────────────────────────────────────────
+function populateSearchPanel() {
+  const queryGroupsList = document.getElementById('searchQueryGroupsList');
+  if (queryGroupsList) {
+    queryGroupsList.innerHTML = '';
+    const groups = state.searchQueryGroups || [];
+    groups.forEach((q, i) => {
+      const div = document.createElement('div');
+      div.className = 'strategy-boolean-item';
+      div.innerHTML = `<input type="text" class="tag-input" value="${escapeHtml(q)}" data-query-group><span class="tag-remove" style="cursor:pointer" onclick="this.closest('.strategy-boolean-item').remove()">×</span>`;
+      queryGroupsList.appendChild(div);
+    });
+  }
+
+  const kwContainer = document.getElementById('searchKeywords');
+  if (kwContainer) {
+    kwContainer.innerHTML = '';
+    (state.selectedKeywords || []).forEach((kw) => {
+      const tag = document.createElement('div');
+      tag.className = 'tag selected';
+      tag.dataset.kw = kw;
+      tag.innerHTML = `${escapeHtml(kw)}<span class="tag-remove" onclick="removeSearchKw(event, this)">×</span>`;
+      kwContainer.appendChild(tag);
+    });
+  }
+
+  const cpcContainer = document.getElementById('searchCpcCodes');
+  if (cpcContainer) {
+    cpcContainer.innerHTML = '';
+    const cpcList = state.strategyBuilt ? (state.searchCpcCodesList || []) : (state.selectedCpcCodes || []);
+    cpcList.forEach(code => {
+      const tag = document.createElement('div');
+      tag.className = 'tag cpc-code selected';
+      tag.dataset.cpc = code;
+      tag.innerHTML = `${escapeHtml(code)}<span class="tag-remove" onclick="this.closest('.tag').remove()">×</span>`;
+      cpcContainer.appendChild(tag);
+    });
+  }
+
+  const kcContainer = document.getElementById('searchKindCodes');
+  if (kcContainer) {
+    kcContainer.innerHTML = '';
+    state.selectedKindCodes.forEach(code => {
+      const tag = document.createElement('div');
+      const kc = state.kindCodes.find(k => k.code === code);
+      tag.className = 'tag kind-code selected';
+      tag.innerHTML = `<strong>${code}</strong>${kc ? ' — ' + kc.label : ''}`;
+      kcContainer.appendChild(tag);
+    });
+  }
+}
+
+function addSearchQueryGroup() {
+  const input = document.getElementById('searchQueryGroupInput');
+  const val = (input && input.value || '').trim();
+  if (!val) return;
+  const list = document.getElementById('searchQueryGroupsList');
+  if (!list) return;
+  const div = document.createElement('div');
+  div.className = 'strategy-boolean-item';
+  div.innerHTML = `<input type="text" class="tag-input" value="${escapeHtml(val)}" data-query-group><span class="tag-remove" style="cursor:pointer" onclick="this.closest('.strategy-boolean-item').remove()">×</span>`;
+  list.appendChild(div);
+  if (input) input.value = '';
+  saveState();
+}
+
+function getSearchQueryGroups() {
+  const list = document.getElementById('searchQueryGroupsList');
+  if (!list) return [];
+  return [...list.querySelectorAll('input[data-query-group]')].map(inp => inp.value.trim()).filter(Boolean);
+}
+
+function addSearchCpc() {
+  const input = document.getElementById('searchCpcInput');
+  const val = (input && input.value || '').trim();
+  if (!val) return;
+  const container = document.getElementById('searchCpcCodes');
+  if (!container) return;
+  const tag = document.createElement('div');
+  tag.className = 'tag cpc-code selected';
+  tag.dataset.cpc = val;
+  tag.innerHTML = `${escapeHtml(val)}<span class="tag-remove" onclick="this.closest('.tag').remove()">×</span>`;
+  container.appendChild(tag);
+  if (input) input.value = '';
+}
+
+function removeSearchKw(e, btn) {
+  e.stopPropagation();
+  (btn || e.target).closest('.tag').remove();
+}
+function addSearchTagOnEnter(e, type) { if (e.key === 'Enter') addSearchTag(type); }
+function addSearchTag(type) {
+  const val = document.getElementById('skInput').value.trim();
+  if (!val) return;
+  const kwContainer = document.getElementById('searchKeywords');
+  const tag = document.createElement('div');
+  tag.className = 'tag selected';
+  tag.dataset.kw = val;
+  tag.innerHTML = `${escapeHtml(val)}<span class="tag-remove" onclick="this.closest('.tag').remove()">×</span>`;
+  kwContainer.appendChild(tag);
+  document.getElementById('skInput').value = '';
+}
+
+function getSearchKeywords() {
+  return [...document.querySelectorAll('#searchKeywords .tag')].map(t => t.dataset.kw || t.textContent.replace('×','').trim());
+}
+
+function getSearchCpcCodes() {
+  const container = document.getElementById('searchCpcCodes');
+  if (!container) return [];
+  return [...container.querySelectorAll('.tag')].map(t => t.dataset.cpc || t.textContent.replace('×','').trim()).filter(Boolean);
+}
+
+// ─── STEP 2: SEARCH ───────────────────────────────────────────────────────────
+async function runPriorArtSearch(append) {
+  const btn = document.getElementById('searchBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<div class="spinner"></div> Searching...';
+  if (!append) document.getElementById('priorArtResults').style.display = 'none';
+
+  const queryGroups = getSearchQueryGroups();
+  const keywords = getSearchKeywords();
+  const codes = state.selectedKindCodes;
+  const cpcCodes = getSearchCpcCodes();
+  const sortBy = document.getElementById('sortSelect')?.value || 'date';
+  const after = append ? state.searchAfter : null;
+  const dateFrom = document.getElementById('dateFrom')?.value?.trim() || null;
+  const dateTo = document.getElementById('dateTo')?.value?.trim() || null;
+
+  const payload = {
+    keywords: queryGroups.length ? [] : keywords,
+    kind_codes: codes,
+    cpc_codes: cpcCodes,
+    sort_by: sortBy,
+    after,
+    date_from: dateFrom,
+    date_to: dateTo
+  };
+  if (queryGroups.length) payload.query_groups = queryGroups;
+
+  try {
+    const response = await fetch(`${API_BASE}/api/search`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    if (!response.ok) {
+      const err = await response.json().catch(() => ({}));
+      throw new Error(err.detail || `Server error (HTTP ${response.status})`);
+    }
+    const data = await response.json();
+    const results = data.results || [];
+    if (append) {
+      state.priorArt = state.priorArt.concat(results);
+    } else {
+      state.priorArt = results;
+      state.approvedArt = [];
+    }
+    state.searchAfter = data.after || null;
+    state.searchTotal = data.total || 0;
+    state.searchKeywords = queryGroups.length ? [] : [...keywords];
+    logAudit('search', { keywordCount: (queryGroups.length ? queryGroups : keywords).length, resultCount: results.length, total: data.total });
+  } catch(err) {
+    state.priorArt = [];
+    const resultsDiv = document.getElementById('priorArtResults');
+    const listDiv = document.getElementById('paList');
+    renderError(listDiv, 'Prior art search failed', err.message, runPriorArtSearch);
+    resultsDiv.style.display = 'block';
+    resultsDiv.scrollIntoView({ behavior: 'smooth' });
+    btn.disabled = false;
+    btn.innerHTML = '⌕ Re-Search';
+    return;
+  }
+
+  if (!append) state.approvedArt = [];
+  renderPriorArt();
+  document.getElementById('priorArtResults').style.display = 'block';
+  if (!append) document.getElementById('priorArtResults').scrollIntoView({ behavior: 'smooth' });
+
+  const loadMoreWrap = document.getElementById('loadMoreWrap');
+  const hasMore = state.searchAfter && state.priorArt.length < state.searchTotal;
+  if (loadMoreWrap) loadMoreWrap.style.display = hasMore ? 'block' : 'none';
+
+  saveState();
+  btn.disabled = false;
+  btn.innerHTML = '⌕ Re-Search';
+}
+
+function loadMorePriorArt() {
+  runPriorArtSearch(true);
+}
+
+function escapeHtml(s) {
+  if (!s) return '';
+  const div = document.createElement('div');
+  div.textContent = s;
+  return div.innerHTML;
+}
+
+function highlightKeywords(text, keywords) {
+  if (!text || !keywords || keywords.length === 0) return escapeHtml(text);
+  let out = escapeHtml(text);
+  const seen = new Set();
+  keywords.forEach(kw => {
+    if (!kw || seen.has(kw.toLowerCase())) return;
+    seen.add(kw.toLowerCase());
+    const re = new RegExp(`(${kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
+    out = out.replace(re, '<mark class="pa-highlight">$1</mark>');
+  });
+  return out;
+}
+
+function renderPriorArt() {
+  const list = document.getElementById('paList');
+  list.innerHTML = '';
+  const keywords = state.searchKeywords || [];
+  state.priorArt.forEach((pa, i) => {
+    const div = document.createElement('div');
+    div.className = 'prior-art-item';
+    div.id = `pa-${i}`;
+    const titleHtml = highlightKeywords(pa.title, keywords);
+    const abstractHtml = highlightKeywords(pa.abstract, keywords);
+    const patentId = (pa.patentNumber || '').replace(/[,\s\/]/g, '');
+    div.innerHTML = `
+      <div class="pa-header">
+        <div class="pa-title">${titleHtml}</div>
+        <a class="pa-num" href="https://patents.google.com/patent/${patentId}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${escapeHtml(pa.patentNumber || '')}</a>
+      </div>
+      <div class="pa-meta">${escapeHtml(pa.assignee || '')} · ${escapeHtml(String(pa.year || ''))} · Kind Code: <strong>${escapeHtml(pa.kindCode || '')}</strong></div>
+      <div class="pa-abstract">${abstractHtml}</div>
+      <div class="pa-actions">
+        <button class="approve-btn" id="approve-${i}" onclick="approvePA(${i})">✓ Approve</button>
+        <button class="reject-btn" id="reject-${i}" onclick="rejectPA(${i})">✕ Reject</button>
+        <button class="btn btn-ghost" style="font-size:11px;padding:4px 10px" onclick="event.stopPropagation();toggleCitations(${i})">Related patents</button>
+      </div>
+      <div id="citations-${i}" class="pa-citations" style="display:none;margin-top:12px;padding-top:12px;border-top:1px solid var(--border);font-size:12px;color:var(--muted)"></div>
+    `;
+    list.appendChild(div);
+  });
+  updateApprovedCount();
+}
+
+async function toggleCitations(i) {
+  const el = document.getElementById(`citations-${i}`);
+  if (!el) return;
+  if (el.style.display === 'block') {
+    el.style.display = 'none';
+    return;
+  }
+  const pa = state.priorArt[i];
+  if (!pa) return;
+  const pid = (pa.patentNumber || '').replace(/[,\s\/]/g, '').replace(/^US/i, '');
+  if (!pid) return;
+  el.innerHTML = '<span>Loading...</span>';
+  el.style.display = 'block';
+  try {
+    const resp = await fetch(`${API_BASE}/api/patent/${pid}/citations`);
+    if (!resp.ok) throw new Error('Failed to load');
+    const data = await resp.json();
+    const citing = (data.citing || []).map(p => `US${p.patent_id}`).filter(Boolean);
+    const cited = (data.cited || []).map(p => `US${p.patent_id}`).filter(Boolean);
+    let html = '';
+    if (citing.length) {
+      html += '<div style="margin-bottom:8px"><strong>Citing this patent:</strong> ';
+      html += citing.map(id => `<a href="https://patents.google.com/patent/${id.replace(/[,\s]/g,'')}" target="_blank" rel="noopener" style="color:var(--accent);margin-right:8px">${id}</a>`).join('');
+      html += '</div>';
+    }
+    if (cited.length) {
+      html += '<div><strong>Cited by this patent:</strong> ';
+      html += cited.map(id => `<a href="https://patents.google.com/patent/${id.replace(/[,\s]/g,'')}" target="_blank" rel="noopener" style="color:var(--accent);margin-right:8px">${id}</a>`).join('');
+      html += '</div>';
+    }
+    if (!html) html = 'No citation data found.';
+    el.innerHTML = html;
+  } catch (e) {
+    el.innerHTML = 'Could not load citations.';
+  }
+}
+
+function approvePA(i) {
+  const item = document.getElementById(`pa-${i}`);
+  const approveBtn = document.getElementById(`approve-${i}`);
+  const rejectBtn = document.getElementById(`reject-${i}`);
+  item.classList.remove('rejected');
+  item.classList.toggle('approved');
+  approveBtn.classList.toggle('active');
+  rejectBtn.classList.remove('active');
+
+  if (state.approvedArt.includes(i)) {
+    state.approvedArt = state.approvedArt.filter(x => x !== i);
+  } else {
+    state.approvedArt.push(i);
+  }
+  updateApprovedCount();
+  saveState();
+}
+
+function rejectPA(i) {
+  const item = document.getElementById(`pa-${i}`);
+  const approveBtn = document.getElementById(`approve-${i}`);
+  const rejectBtn = document.getElementById(`reject-${i}`);
+  item.classList.remove('approved');
+  item.classList.toggle('rejected');
+  rejectBtn.classList.toggle('active');
+  approveBtn.classList.remove('active');
+  state.approvedArt = state.approvedArt.filter(x => x !== i);
+  updateApprovedCount();
+  saveState();
+}
+
+function updateApprovedCount() {
+  const n = state.approvedArt.length;
+  document.getElementById('approvedCount').innerHTML = n > 0
+    ? `<strong>${n}</strong> approved for claim drafting`
+    : 'Approve at least 1 result to proceed';
+  document.getElementById('proceedBtn').disabled = n === 0;
+  document.getElementById('proceedBtn').style.opacity = n === 0 ? '0.4' : '1';
+}
+
+// ─── STEP 3: CLAIM GENERATION ─────────────────────────────────────────────────
+async function generateClaim() {
+  document.getElementById('claimLoading').style.display = 'block';
+  document.getElementById('claimOutputWrap').style.display = 'none';
+
+  const approvedPatents = state.approvedArt.map(i => state.priorArt[i]);
+  const priorArtSummary = approvedPatents.map(p =>
+    `- ${p.patentNumber}: "${p.title}" (${p.assignee}, ${p.year}): ${p.abstract}`
+  ).join('\n');
+
+  try {
+    const numInd = parseInt(document.getElementById('numIndependent')?.value || '1', 10);
+    const numDep = parseInt(document.getElementById('numDependent')?.value || '3', 10);
+
+    const response = await fetch(`${API_BASE}/api/generate-claim`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        invention_text: state.ideaText,
+        prior_art: approvedPatents,
+        num_independent: numInd,
+        num_dependent: numDep
+      })
+    });
+    if (!response.ok) {
+      const err = await response.json().catch(() => ({}));
+      throw new Error(err.detail || `Server error (HTTP ${response.status})`);
+    }
+    const data = await response.json();
+    state.claimDraft = data.claims || '';
+  } catch(err) {
+    document.getElementById('claimLoading').style.display = 'none';
+    const wrap = document.getElementById('claimOutputWrap');
+    renderError(wrap, 'Claim generation failed', err.message, regenerateClaim);
+    return;
+  }
+
+  document.getElementById('claimContent').innerText = state.claimDraft;
+  document.getElementById('claimLoading').style.display = 'none';
+  document.getElementById('claimOutputWrap').style.display = 'block';
+  logAudit('generate_claim', { priorArtCount: state.approvedArt.length });
+  pushClaimToHistory(state.claimDraft);
+  saveState();
+}
+
+async function regenerateClaim() {
+  const current = document.getElementById('claimContent')?.innerText?.trim();
+  if (current) pushClaimToHistory(current);
+  document.getElementById('claimOutputWrap').style.display = 'none';
+  await generateClaim();
+}
+
+function pushClaimToHistory(text) {
+  if (!text || !text.trim()) return;
+  const entry = { text: text.trim(), timestamp: new Date().toISOString() };
+  state.claimHistory = state.claimHistory || [];
+  if (state.claimHistory.length === 0 || state.claimHistory[state.claimHistory.length - 1].text !== text.trim()) {
+    state.claimHistory.push(entry);
+    if (state.claimHistory.length > MAX_CLAIM_HISTORY) state.claimHistory.shift();
+  }
+}
+
+function toggleVersionHistory() {
+  const dd = document.getElementById('versionDropdown');
+  if (dd.style.display === 'block') {
+    dd.style.display = 'none';
+    return;
+  }
+  const list = document.getElementById('versionList');
+  list.innerHTML = '';
+  const history = state.claimHistory || [];
+  if (history.length === 0) {
+    list.innerHTML = '<div class="version-item empty">No previous versions</div>';
+  } else {
+    history.slice().reverse().forEach((h, i) => {
+      const d = new Date(h.timestamp);
+      const label = d.toLocaleTimeString() + ' — ' + (h.text.slice(0, 40) + (h.text.length > 40 ? '…' : ''));
+      const div = document.createElement('div');
+      div.className = 'version-item';
+      div.textContent = label;
+      div.onclick = () => restoreClaimVersion(h.text);
+      list.appendChild(div);
+    });
+  }
+  dd.style.display = 'block';
+}
+
+function restoreClaimVersion(text) {
+  document.getElementById('claimContent').innerText = text;
+  document.getElementById('versionDropdown').style.display = 'none';
+  state.claimDraft = text;
+  saveState();
+}
+
+document.addEventListener('click', (e) => {
+  const dd = document.getElementById('versionDropdown');
+  const btn = document.getElementById('versionHistoryBtn');
+  if (dd && btn && !dd.contains(e.target) && !btn.contains(e.target)) {
+    dd.style.display = 'none';
+  }
+});
+
+function copyClaim(e) {
+  const text = document.getElementById('claimContent').innerText;
+  navigator.clipboard.writeText(text).then(() => {
+    const btn = e ? e.target : document.activeElement;
+    const orig = btn.textContent;
+    btn.textContent = '✓ Copied!';
+    btn.classList.add('copied');
+    setTimeout(() => { btn.textContent = orig; btn.classList.remove('copied'); }, 2000);
+  });
+}
+
+async function validateClaims() {
+  const text = document.getElementById('claimContent').innerText.trim();
+  const resultEl = document.getElementById('validateResult');
+  if (!text) {
+    resultEl.innerHTML = '<span class="invalid">No claims to validate.</span>';
+    resultEl.className = 'validate-result invalid';
+    resultEl.style.display = 'block';
+    return;
+  }
+  try {
+    const r = await fetch(`${API_BASE}/api/validate-claims`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ claims: text })
+    });
+    const data = await r.json();
+    resultEl.style.display = 'block';
+    if (data.valid) {
+      resultEl.className = 'validate-result valid';
+      resultEl.innerHTML = `✓ Format valid (${data.claimCount} claim${data.claimCount !== 1 ? 's' : ''}) — meets 37 CFR 1.436 requirements`;
+    } else {
+      resultEl.className = 'validate-result invalid';
+      const list = data.issues && data.issues.length
+        ? '<ul>' + data.issues.map(i => '<li>' + escapeHtml(i) + '</li>').join('') + '</ul>'
+        : '';
+      resultEl.innerHTML = 'Format issues found:' + list;
+    }
+  } catch (err) {
+    resultEl.className = 'validate-result invalid';
+    resultEl.innerHTML = 'Validation failed: ' + escapeHtml(err.message);
+    resultEl.style.display = 'block';
+  }
+}
+
+async function exportClaims(format) {
+  const text = document.getElementById('claimContent').innerText.trim();
+  if (!text) return;
+  try {
+    const response = await fetch(`${API_BASE}/api/export/claims`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ format, claims: text })
+    });
+    if (!response.ok) {
+      const err = await response.json().catch(() => ({}));
+      throw new Error(err.detail || `Export failed (HTTP ${response.status})`);
+    }
+    const blob = await response.blob();
+    const ext = format === 'pdf' ? 'pdf' : 'docx';
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `patent-claims.${ext}`;
+    a.click();
+    URL.revokeObjectURL(url);
+    logAudit('export', { format: ext });
+  } catch (err) {
+    alert('Export failed: ' + err.message);
+  }
+}
+
+// ─── RESTORE SESSION ON LOAD ─────────────────────────────────────────────────
+function restoreSession() {
+  loadState();
+  if (!state.ideaText && !state.strategyBuilt && state.keywords.length === 0) return;
+
+  const ideaEl = document.getElementById('ideaText');
+  if (ideaEl) ideaEl.value = state.ideaText || '';
+
+  if (state.strategyBuilt) {
+    document.getElementById('strategySection').style.display = 'block';
+    document.getElementById('extractedSection').style.display = 'none';
+    fillStrategyEdits();
+  } else if (state.keywords.length > 0) {
+    renderKeywords();
+    if (state.cpcCodes && state.cpcCodes.length) renderCpcCodes();
+    renderKindCodes();
+    document.getElementById('extractedSection').style.display = 'block';
+    document.getElementById('strategySection').style.display = 'none';
+    const q = document.getElementById('quickAnalyzeBtn');
+    if (q) q.innerHTML = 'Quick analyze';
+  }
+
+  if (state.priorArt.length > 0) {
+    renderPriorArt();
+    const loadMoreWrap = document.getElementById('loadMoreWrap');
+    if (loadMoreWrap) loadMoreWrap.style.display = (state.searchAfter && state.priorArt.length < state.searchTotal) ? 'block' : 'none';
+    state.approvedArt.forEach(i => {
+      const item = document.getElementById(`pa-${i}`);
+      const btn = document.getElementById(`approve-${i}`);
+      if (item) { item.classList.add('approved'); }
+      if (btn) { btn.classList.add('active'); }
+    });
+    document.getElementById('priorArtResults').style.display = 'block';
+    document.getElementById('searchBtn').innerHTML = '⌕ Re-Search';
+  }
+
+  if (state.claimDraft) {
+    document.getElementById('claimContent').innerText = state.claimDraft;
+    document.getElementById('claimLoading').style.display = 'none';
+    document.getElementById('claimOutputWrap').style.display = 'block';
+  }
+
+  if (state.currentStep > 1) {
+    goToStep(state.currentStep, { skipGenerate: true });
+  }
+}
+
+async function checkDemoMode() {
+  try {
+    const r = await fetch(`${API_BASE}/api/status`);
+    if (r.ok) {
+      const data = await r.json();
+      const banner = document.getElementById('demoBanner');
+      if (banner && data.demoMode) banner.classList.add('visible');
+    }
+  } catch (_) {}
+}
+
+function toggleHelp() {
+  const content = document.getElementById('helpContent');
+  const btn = document.getElementById('helpToggle');
+  const open = content.style.display === 'block';
+  content.style.display = open ? 'none' : 'block';
+  btn.setAttribute('aria-expanded', !open);
+}
+
+function toggleActivity() {
+  const panel = document.getElementById('activityPanel');
+  const list = document.getElementById('activityList');
+  if (panel.style.display === 'block') {
+    panel.style.display = 'none';
+    return;
+  }
+  const log = state.auditLog || [];
+  const labels = { analyze: 'Analyzed invention', search: 'Prior art search', generate_claim: 'Generated claims', export: 'Exported claims' };
+  list.innerHTML = log.length === 0
+    ? '<div class="activity-item">No activity yet</div>'
+    : log.slice().reverse().map(e => {
+        const d = new Date(e.timestamp);
+        const label = labels[e.action] || e.action;
+        const extra = e.details ? (e.details.keywordCount ? ` (${e.details.keywordCount} keywords)` : e.details.resultCount ? ` (${e.details.resultCount} results)` : e.details.format ? ` (${e.details.format})` : '') : '';
+        return `<div class="activity-item"><span>${escapeHtml(label)}</span>${extra} — ${d.toLocaleTimeString()}</div>`;
+      }).join('');
+  panel.style.display = 'block';
+}
+
+document.addEventListener('click', (e) => {
+  const panel = document.getElementById('activityPanel');
+  const btn = document.getElementById('activityBtn');
+  if (panel && btn && panel.style.display === 'block' && !panel.contains(e.target) && !btn.contains(e.target)) {
+    panel.style.display = 'none';
+  }
+});
+
+function showHelpOnFirstVisit() {
+  try {
+    if (!localStorage.getItem('edison_help_seen')) {
+      document.getElementById('helpContent').style.display = 'block';
+      document.getElementById('helpToggle').setAttribute('aria-expanded', 'true');
+      localStorage.setItem('edison_help_seen', '1');
+    }
+  } catch (_) {}
+}
+
+restoreSession();
+checkDemoMode();
+showHelpOnFirstVisit();
+</script>
+</body>
+</html>

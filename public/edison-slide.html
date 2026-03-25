@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Edison Intelligence – Problem & Solution</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #060810;
+    --accent: #C8F135;
+    --accent2: #3B82F6;
+    --text: #F0F2FF;
+    --muted: #6B7280;
+    --card-bg: rgba(255,255,255,0.04);
+    --border: rgba(255,255,255,0.08);
+  }
+
+  body {
+    background: var(--bg);
+    font-family: 'DM Sans', sans-serif;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    overflow: hidden;
+  }
+
+  .slide {
+    width: 960px;
+    height: 540px;
+    position: relative;
+    background: var(--bg);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    padding: 52px 60px 48px;
+    box-shadow: 0 0 120px rgba(200,241,53,0.06), 0 40px 100px rgba(0,0,0,0.7);
+  }
+
+  /* Background grid */
+  .slide::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(255,255,255,0.025) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.025) 1px, transparent 1px);
+    background-size: 60px 60px;
+    pointer-events: none;
+  }
+
+  /* Accent glow blobs */
+  .blob1 {
+    position: absolute;
+    width: 320px; height: 320px;
+    background: radial-gradient(circle, rgba(200,241,53,0.12) 0%, transparent 70%);
+    top: -80px; left: -60px;
+    pointer-events: none;
+  }
+  .blob2 {
+    position: absolute;
+    width: 280px; height: 280px;
+    background: radial-gradient(circle, rgba(59,130,246,0.10) 0%, transparent 70%);
+    bottom: -60px; right: 100px;
+    pointer-events: none;
+  }
+
+  /* Top tag */
+  .tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 28px;
+  }
+  .tag-dot {
+    width: 6px; height: 6px;
+    background: var(--accent);
+    border-radius: 50%;
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse {
+    0%,100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.4; transform: scale(1.4); }
+  }
+
+  /* Main headline */
+  .headline {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 72px;
+    line-height: 0.92;
+    letter-spacing: 0.01em;
+    color: var(--text);
+    margin-bottom: 40px;
+    position: relative;
+    z-index: 1;
+  }
+  .headline em {
+    font-style: normal;
+    color: var(--accent);
+  }
+
+  /* Two-column cards */
+  .cards {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    flex: 1;
+    position: relative;
+    z-index: 1;
+  }
+
+  .card {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 24px 26px;
+    position: relative;
+    overflow: hidden;
+    animation: fadeUp 0.6s ease both;
+  }
+  .card.problem { animation-delay: 0.1s; }
+  .card.solution { animation-delay: 0.25s; }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(18px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+  }
+  .card.problem::before { background: #EF4444; }
+  .card.solution::before { background: var(--accent); }
+
+  .card-label {
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    margin-bottom: 12px;
+  }
+  .card.problem .card-label { color: #EF4444; }
+  .card.solution .card-label { color: var(--accent); }
+
+  .card-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 28px;
+    letter-spacing: 0.04em;
+    color: var(--text);
+    margin-bottom: 14px;
+    line-height: 1;
+  }
+
+  .points {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .points li {
+    font-size: 13px;
+    font-weight: 300;
+    color: rgba(240,242,255,0.72);
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    line-height: 1.4;
+  }
+  .points li::before {
+    content: '';
+    display: block;
+    width: 14px;
+    height: 14px;
+    border-radius: 3px;
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+  .card.problem .points li::before { background: rgba(239,68,68,0.25); border: 1px solid #EF4444; }
+  .card.solution .points li::before { background: rgba(200,241,53,0.2); border: 1px solid var(--accent); }
+
+  /* Arrow between cards */
+  .arrow {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 36px;
+    height: 36px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 10;
+    animation: fadeUp 0.5s 0.4s ease both;
+  }
+  .arrow svg { width: 14px; height: 14px; }
+
+  /* Logo / footer */
+  .footer {
+    position: absolute;
+    bottom: 24px;
+    right: 60px;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 15px;
+    letter-spacing: 0.2em;
+    color: rgba(240,242,255,0.25);
+    z-index: 2;
+  }
+  .footer span { color: var(--accent); }
+
+  .coming-soon {
+    position: absolute;
+    bottom: 24px;
+    left: 60px;
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    z-index: 2;
+  }
+</style>
+</head>
+<body>
+<div class="slide">
+  <div class="blob1"></div>
+  <div class="blob2"></div>
+
+  <div class="tag"><span class="tag-dot"></span> Edison Intelligence</div>
+
+  <div class="headline">Patent Filing<br>is <em>Broken.</em><br>We Fixed It.</div>
+
+  <div class="cards">
+    <div class="card problem">
+      <div class="card-label">The Problem</div>
+      <div class="card-title">Hours of Manual Work Per Filing</div>
+      <ul class="points">
+        <li>Lawyers spend 10–20 hrs drafting & formatting each patent application</li>
+        <li>High error rates lead to costly rejections and refilings</li>
+        <li>USPTO compliance rules change frequently, creating constant rework</li>
+      </ul>
+    </div>
+
+    <div class="arrow">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#C8F135" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M5 12h14M13 6l6 6-6 6"/>
+      </svg>
+    </div>
+
+    <div class="card solution">
+      <div class="card-label">Our Solution</div>
+      <div class="card-title">Draft Claims in Minutes, Not Days</div>
+      <ul class="points">
+        <li>AI extracts keywords, searches prior art, and drafts first-pass claims</li>
+        <li>USPTO methodology: text search, CPC classification, citation tracing</li>
+        <li>You review and file — AI accelerates, lawyers decide</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="footer"><span>EDISON</span> INTELLIGENCE</div>
+  <div class="coming-soon">Coming soon: USPTO filing integration · WIPO search · PTAB analysis</div>
+</div>
+</body>
+</html>

@@ -1,0 +1,14 @@
+{
+  "builds": [
+    {
+      "src": "api/index.py",
+      "use": "@vercel/python"
+    }
+  ],
+  "routes": [
+    { "src": "/api/(.*)", "dest": "api/index.py" },
+    { "src": "/edison-app.html", "dest": "/public/edison-app.html" },
+    { "src": "/edison-slide.html", "dest": "/public/edison-slide.html" },
+    { "src": "/(.*)", "dest": "api/index.py" }
+  ]
+}
