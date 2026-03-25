@@ -1,0 +1,20 @@
+{
+  "name": "Edison Intelligence",
+  "image": "mcr.microsoft.com/devcontainers/python:3.12",
+  "postCreateCommand": "pip install -r backend/requirements.txt && cp -n backend/.env.example backend/.env 2>/dev/null || true",
+  "postStartCommand": "nohup uvicorn server:app --host 0.0.0.0 --port 8000 --app-dir backend > /tmp/edison.log 2>&1 &",
+  "forwardPorts": [8000],
+  "portsAttributes": {
+    "8000": {
+      "label": "Edison Intelligence",
+      "onAutoForward": "openBrowser"
+    }
+  },
+  "customizations": {
+    "vscode": {
+      "settings": {
+        "python.defaultInterpreterPath": "/usr/local/bin/python"
+      }
+    }
+  }
+}
